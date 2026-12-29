@@ -1,0 +1,136 @@
+import type { EventRef } from 'obsidian';
+
+export interface PartyRoster {
+	name: string;
+	playerNames: string[];
+}
+
+interface InitiativeTrackerBridge {
+	plugin?: {
+		data?: {
+			parties?: unknown;
+			state?: unknown;
+		};
+	};
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null;
+}
+
+function isUnknownArray(value: unknown): value is unknown[] {
+	return Array.isArray(value);
+}
+
+declare global {
+	interface Window {
+		InitiativeTracker?: InitiativeTrackerBridge;
+	}
+}
+
+declare module 'obsidian' {
+	interface Workspace {
+		on(
+			name: 'initiative-tracker:save-state',
+			callback: (state?: unknown) => void,
+		): EventRef;
+		on(
+			name: 'initiative-tracker:unloaded',
+			callback: () => void,
+		): EventRef;
+	}
+}
+
+export function getPartyRosters(): PartyRoster[] | null {
+	const parties = window.InitiativeTracker?.plugin?.data?.parties;
+	if (!Array.isArray(parties)) {
+		return null;
+	}
+
+	const rosters: PartyRoster[] = [];
+	for (const party of parties) {
+		if (
+			!isRecord(party) ||
+			typeof party.name !== 'string' ||
+			!Array.isArray(party.players)
+		) {
+			return null;
+		}
+
+		const playerNames: string[] = [];
+		for (const playerName of party.players) {
+			if (typeof playerName !== 'string') {
+				return null;
+			}
+			playerNames.push(playerName);
+		}
+		rosters.push({ name: party.name, playerNames });
+	}
+
+	return rosters;
+}
+
+export function getActivePlayerName(state?: unknown): string | null {
+	const combatState =
+		state === undefined
+			? window.InitiativeTracker?.plugin?.data?.state
+			: state;
+	if (
+		!isRecord(combatState) ||
+		combatState.state !== true ||
+		!isUnknownArray(combatState.creatures)
+	) {
+		return null;
+	}
+
+	let activePlayerName: string | null = null;
+	for (const creature of combatState.creatures) {
+		if (
+			!isRecord(creature) ||
+			creature.player !== true ||
+			creature.active !== true
+		) {
+			continue;
+		}
+		if (typeof creature.name !== 'string' || activePlayerName !== null) {
+			return null;
+		}
+		activePlayerName = creature.name;
+	}
+
+	return activePlayerName;
+}
+
+export function getActiveTurnKey(state?: unknown): string | null {
+	const combatState =
+		state === undefined
+			? window.InitiativeTracker?.plugin?.data?.state
+			: state;
+	if (
+		!isRecord(combatState) ||
+		combatState.state !== true ||
+		!isUnknownArray(combatState.creatures)
+	) {
+		return null;
+	}
+
+	const activeIndex = combatState.creatures.findIndex(
+		(creature) => isRecord(creature) && creature.active === true,
+	);
+	const activeCreature = combatState.creatures[activeIndex];
+	if (
+		activeIndex < 0 ||
+		!isRecord(activeCreature) ||
+		typeof activeCreature.name !== 'string'
+	) {
+		return null;
+	}
+
+	const identity =
+		typeof activeCreature.id === 'string'
+			? activeCreature.id
+			: activeCreature.name;
+	const round =
+		typeof combatState.round === 'number' ? combatState.round : 0;
+	return `${round}:${activeIndex}:${identity}`;
+}

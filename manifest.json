@@ -1,0 +1,8 @@
+{
+	"id": "ddb-initiative",
+	"name": "DDB Initiative",
+	"version": "1.0.0",
+	"minAppVersion": "1.7.2",
+	"description": "Display Initiative Tracker party members with D&D Beyond portraits.",
+	"isDesktopOnly": true
+}

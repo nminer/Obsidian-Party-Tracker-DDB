@@ -1,0 +1,43 @@
+# DDB Initiative
+
+DDB Initiative displays the names in a selected saved party from the Obsidian
+Initiative Tracker plugin. During active combat, the current player's name is
+bolded. Current/max hit points and a health bar appear beneath each name.
+Health refreshes when the roster opens and when combat advances to another
+turn. The roster opens in a separate Obsidian window, with circular portraits
+above the names in a horizontally scrolling row.
+
+## Use
+
+1. Enable **Initiative Tracker**.
+2. Open **Settings → DDB Initiative** and choose a saved party.
+3. Run **Sign in to D&D Beyond**. Sign in in the normal Chrome or Edge window,
+   wait for **My Campaigns** to load, then close that window.
+4. Run **Import D&D Beyond character portraits**. The plugin opens the isolated
+   browser profile with debugging enabled, finds the campaign whose lowercase,
+   hyphenated name matches the party, and imports matching character portraits.
+5. Run **Open party roster** to display the names and portraits.
+
+The roster loads current/max hit points when opened and refreshes them when
+Initiative Tracker advances to another turn. The plugin reuses its dedicated
+D&D Beyond browser and opens a temporary background tab for each matched
+character so their hit points are read in parallel. Those tabs are closed after
+the refresh. Run **Refresh d&d beyond hit points** to sync them manually, or
+run **Restart dedicated browser** and confirm to close and reopen the
+dedicated browser if it becomes unresponsive. The restart command does not
+close unrelated Chrome or Edge windows.
+
+The plugin does not collect your password. Chrome or Edge stores its login
+session in `.ddb-browser-profile` inside this plugin folder so later imports
+can reuse it. That profile contains session data and may be included in vault
+sync or backups. Close the dedicated browser before removing that folder to
+clear the saved session. Portrait URLs are stored in the plugin's `data.json`.
+If a normal sign-in window is still using the profile, close it manually before
+starting or restarting the dedicated browser.
+
+A transparent top banner is a planned follow-up feature.
+
+## Development
+
+Install dependencies with `npm install`. Use `npm run dev` while developing,
+`npm run build` for a production build, and `npm run lint` to check the source.
