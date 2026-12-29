@@ -14,7 +14,13 @@
 }
 
 .ddb-initiative-player-screen-overlay .ddb-initiative-roster-list {
+	justify-content: space-evenly;
 	pointer-events: auto;
+	width: 100%;
+}
+
+.ddb-initiative-player-screen-overlay .ddb-initiative-roster {
+	padding-top: 1.5rem;
 }
 
 .ddb-initiative-roster {
