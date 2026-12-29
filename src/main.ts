@@ -106,9 +106,7 @@ export default class DdbInitiativePlugin extends Plugin {
 		this.addCommand({
 			id: 'sign-in-dnd-beyond',
 			name: 'Sign in to D&D Beyond',
-			callback: () => {
-				this.ddbAutomator.openLoginBrowser();
-			},
+			callback: () => this.openDdbLoginBrowser(),
 		});
 		this.addCommand({
 			id: 'refresh-ddb-health',
@@ -129,6 +127,21 @@ export default class DdbInitiativePlugin extends Plugin {
 	async saveSettings() {
 		await this.saveData(this.settings);
 		this.refreshPlayerScreenOverlay();
+	}
+
+	async openDdbLoginBrowser() {
+		if (this.portraitImportRunning || this.healthRefreshRunning) {
+			new Notice('A browser sync is already running. Try again when it finishes.');
+			return;
+		}
+		try {
+			await this.ddbAutomator.openLoginBrowser();
+		} catch (error) {
+			console.error('DDB Initiative could not open D&D Beyond sign-in.', error);
+			const message =
+				error instanceof Error ? error.message : 'Unknown browser error.';
+			new Notice(`Could not open D&D Beyond sign-in: ${message}`);
+		}
 	}
 
 	private refreshPlayerScreenOverlay(combatState?: unknown) {

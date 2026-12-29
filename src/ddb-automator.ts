@@ -169,7 +169,8 @@ export class DdbAutomator {
 	 * plugin's saved profile folder so Google OAuth works without being blocked.
 	 * Close the window after signing in and reaching My Campaigns.
 	 */
-	openLoginBrowser(): void {
+	async openLoginBrowser(showNotice = true): Promise<void> {
+		await this.closeDebugBrowserForLogin();
 		const profilePath = this.getProfilePath();
 		const nodeRequire = getNodeRequire();
 		const fs = nodeRequire('fs') as unknown as FileSystemModule;
@@ -198,10 +199,12 @@ export class DdbAutomator {
 		);
 		proc.unref();
 
-		new Notice(
-			'Sign in to D&D Beyond in the browser window, wait for My Campaigns to load, then close the window before importing portraits.',
-			8_000,
-		);
+		if (showNotice) {
+			new Notice(
+				'Sign in to D&D Beyond in the browser window, wait for My Campaigns to load, then close the window before retrying the sync.',
+				8_000,
+			);
+		}
 	}
 
 	async getCharacterPortraits(
@@ -306,12 +309,23 @@ export class DdbAutomator {
 		if (!campaignListLoaded) {
 			const finalUrl = await this.getCurrentUrl();
 			const signedIn = await this.isLoggedIn();
-			this.close();
 			if (this.isAuthenticationUrl(finalUrl) || !signedIn) {
+				try {
+					await this.openLoginBrowser(false);
+				} catch (error) {
+					this.close();
+					const message =
+						error instanceof Error ? error.message : 'Unknown browser error.';
+					throw new Error(
+						`D&D Beyond sign-in is required, but the sign-in window could not open: ${message}`,
+					);
+				}
+				this.close();
 				throw new Error(
-					'D&D Beyond sign-in did not finish loading. Confirm My Campaigns is open in the Sign in to D&D Beyond browser, close that window, then retry.',
+					'D&D Beyond sign-in is required. A normal browser window was opened. Sign in, wait for My Campaigns to load, close that window, then retry.',
 				);
 			}
+			this.close();
 			throw new Error(
 				'The My Campaigns campaign cards did not appear within 60 seconds. Confirm the page is loaded in the Sign in to D&D Beyond browser, close that window, then retry.',
 			);
@@ -385,6 +399,44 @@ export class DdbAutomator {
 			pending.reject(new Error('D&D Beyond browser connection closed.'));
 		}
 		this.pendingCommands.clear();
+	}
+
+	private async closeDebugBrowserForLogin(): Promise<void> {
+		const profilePath = this.getProfilePath();
+		const port = this.debugPort ?? this.readDebugPort(profilePath);
+		if (port === null) {
+			this.close();
+			return;
+		}
+
+		const browserWebSocketUrl = await this.fetchBrowserWebSocketUrl(port);
+		if (!browserWebSocketUrl) {
+			throw new Error(
+				'Could not verify whether the dedicated browser is closed. Close its window and retry signing in.',
+			);
+		}
+		this.debugPort = port;
+		this.validateWebSocketUrl(browserWebSocketUrl);
+		const browserConnection = new CdpConnection();
+		await browserConnection.connect(browserWebSocketUrl);
+		void browserConnection.send('Browser.close').catch(() => undefined);
+
+		const start = Date.now();
+		while (Date.now() - start < 10_000) {
+			if (!(await this.fetchBrowserWebSocketUrl(port))) {
+				browserConnection.close();
+				this.close();
+				this.removeStaleDebugPort(profilePath);
+				this.debugPort = null;
+				return;
+			}
+			await delay(250);
+		}
+
+		browserConnection.close();
+		throw new Error(
+			'The dedicated browser did not close. Close its window before signing in.',
+		);
 	}
 
 	private async ensureBrowserConnected() {
@@ -800,6 +852,22 @@ export class DdbAutomator {
 					}
 				} else {
 					consecutiveMatches = 0;
+					const currentUrl = await this.getCurrentUrl();
+					const signInPromptVisible = await this.evaluate<boolean>(`(() => {
+						if (document.readyState !== "complete") return false;
+						return Array.from(document.querySelectorAll("a, button")).some((element) => {
+							const text = (element.textContent || "").trim().toLowerCase();
+							return element instanceof HTMLElement &&
+								element.getClientRects().length > 0 &&
+								(text === "sign in" || text === "log in");
+						});
+					})()`);
+					if (
+						this.isAuthenticationUrl(currentUrl) ||
+						signInPromptVisible
+					) {
+						return false;
+					}
 				}
 			} catch {
 				consecutiveMatches = 0;

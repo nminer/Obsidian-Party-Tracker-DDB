@@ -16,12 +16,19 @@ above the names in a horizontally scrolling row.
 
 1. Enable **Initiative Tracker**.
 2. Open **Settings → DDB Initiative** and choose a saved party.
-3. Run **Sign in to D&D Beyond**. Sign in in the normal Chrome or Edge window,
-   wait for **My Campaigns** to load, then close that window.
-4. Run **Import D&D Beyond character portraits**. The plugin opens the isolated
+3. Select **Sign in to D&D Beyond** in plugin settings. Sign in in the normal
+   Chrome or Edge window, wait for **My Campaigns** to load, then close that
+   window. If portraits or hit points are needed while signed out, the plugin
+   opens this sign-in window automatically; sign in, close it, then retry the
+   requested sync.
+4. Optionally run **Import D&D Beyond character portraits** to import portraits
+   before combat. The plugin opens the isolated
    browser profile with debugging enabled, finds the campaign whose lowercase,
    hyphenated name matches the party, and imports matching character portraits.
-5. Run **Open party roster** to display the names and portraits.
+5. To display the overlay, open the **TTRPG Tools - Player Screen** window. The
+   roster appears there automatically during combat. **Open party roster**
+   remains available if you also want a separate roster window; it is not
+   required for the Player Screen overlay.
 
 The roster loads current/max hit points when opened and refreshes them when
 Initiative Tracker advances to another turn. The plugin reuses its dedicated

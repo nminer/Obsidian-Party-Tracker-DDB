@@ -68,5 +68,16 @@ export class DdbInitiativeSettingTab extends PluginSettingTab {
 					await this.plugin.saveSettings();
 				});
 			});
+
+		new Setting(containerEl)
+			.setName('D&D Beyond account')
+			.setDesc(
+				'Sign in or refresh the saved D&D Beyond session used for portraits and hit points.',
+			)
+			.addButton((button) =>
+				button
+					.setButtonText('Sign in to D&D Beyond')
+					.onClick(() => void this.plugin.openDdbLoginBrowser()),
+			);
 	}
 }
