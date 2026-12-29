@@ -80,6 +80,13 @@ export function renderPartyRoster(
 	);
 	const playerList = contentEl.createEl('ul');
 	playerList.addClass('ddb-initiative-roster-list');
+	if (!showPartyName) {
+		playerList.addClass('ddb-initiative-roster-list-player-screen');
+		playerList.style.setProperty(
+			'--ddb-initiative-player-count',
+			String(orderedPlayerNames.length),
+		);
+	}
 	for (const playerName of orderedPlayerNames) {
 		const playerItem = playerList.createEl('li');
 		playerItem.addClass('ddb-initiative-roster-player');

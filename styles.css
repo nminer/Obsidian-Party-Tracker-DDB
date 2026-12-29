@@ -14,8 +14,34 @@
 }
 
 .ddb-initiative-player-screen-overlay .ddb-initiative-roster-list {
-	justify-content: space-evenly;
+	display: grid;
+	gap: 0.5rem;
+	grid-template-columns: repeat(var(--ddb-initiative-player-count), minmax(0, 1fr));
 	pointer-events: auto;
+	width: 100%;
+}
+
+.ddb-initiative-player-screen-overlay .ddb-initiative-roster-player {
+	flex: initial;
+	min-width: 0;
+	width: 100%;
+}
+
+.ddb-initiative-player-screen-overlay .ddb-initiative-roster-portrait {
+	height: auto;
+	max-width: 150px;
+	aspect-ratio: 1;
+	width: 90%;
+}
+
+.ddb-initiative-player-screen-overlay .ddb-initiative-roster-player-active {
+	flex-basis: auto;
+}
+
+.ddb-initiative-player-screen-overlay
+	.ddb-initiative-roster-player-active
+	.ddb-initiative-roster-portrait {
+	height: auto;
 	width: 100%;
 }
 
