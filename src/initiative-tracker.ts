@@ -109,6 +109,76 @@ export function isCombatActive(state?: unknown): boolean {
 	return isRecord(combatState) && combatState.state === true;
 }
 
+export function getPartyPlayersInInitiativeOrder(
+	playerNames: string[],
+	state?: unknown,
+): string[] {
+	const combatState =
+		state === undefined
+			? window.InitiativeTracker?.plugin?.data?.state
+			: state;
+	if (
+		!isRecord(combatState) ||
+		combatState.state !== true ||
+		!isUnknownArray(combatState.creatures)
+	) {
+		return [...playerNames];
+	}
+
+	const combatOrder = new Map<
+		string,
+		{ initiative: number | null; index: number }
+	>();
+	combatState.creatures.forEach((creature, index) => {
+		if (
+			!isRecord(creature) ||
+			creature.player !== true ||
+			typeof creature.name !== 'string'
+		) {
+			return;
+		}
+		const key = creature.name.trim().toLowerCase();
+		if (combatOrder.has(key)) {
+			return;
+		}
+		combatOrder.set(key, {
+			initiative:
+				typeof creature.initiative === 'number' &&
+				Number.isFinite(creature.initiative)
+					? creature.initiative
+					: null,
+			index,
+		});
+	});
+
+	return playerNames
+		.map((name, partyIndex) => ({
+			name,
+			partyIndex,
+			order: combatOrder.get(name.trim().toLowerCase()),
+		}))
+		.sort((left, right) => {
+			if (left.order && right.order) {
+				if (
+					left.order.initiative !== null &&
+					right.order.initiative !== null &&
+					left.order.initiative !== right.order.initiative
+				) {
+					return right.order.initiative - left.order.initiative;
+				}
+				return left.order.index - right.order.index;
+			}
+			if (left.order) {
+				return -1;
+			}
+			if (right.order) {
+				return 1;
+			}
+			return left.partyIndex - right.partyIndex;
+		})
+		.map(({ name }) => name);
+}
+
 export function getActiveTurnKey(state?: unknown): string | null {
 	const combatState =
 		state === undefined

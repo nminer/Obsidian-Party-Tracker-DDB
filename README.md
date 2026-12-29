@@ -1,8 +1,11 @@
 # DDB Initiative
 
 DDB Initiative displays the names in a selected saved party from the Obsidian
-Initiative Tracker plugin. During active combat, the current player's name is
-bolded. Current/max hit points and a health bar appear beneath each name.
+Initiative Tracker plugin. During active combat, party members are ordered by
+initiative (highest first), with ties following Initiative Tracker's current
+order; party members not in combat follow them. The current player's name is
+bolded. Outside combat, the saved party order is used. Current/max hit points
+and a health bar appear beneath each name.
 Health refreshes when the roster opens and when combat advances to another
 turn. The roster opens in a separate Obsidian window, with circular portraits
 above the names in a horizontally scrolling row.

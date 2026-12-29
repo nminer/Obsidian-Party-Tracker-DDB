@@ -1,6 +1,7 @@
 import { ItemView, WorkspaceLeaf } from 'obsidian';
 import {
 	getActivePlayerName,
+	getPartyPlayersInInitiativeOrder,
 	getPartyRosters,
 } from './initiative-tracker';
 import DdbInitiativePlugin from './main';
@@ -73,9 +74,13 @@ export function renderPartyRoster(
 		return;
 	}
 
+	const orderedPlayerNames = getPartyPlayersInInitiativeOrder(
+		party.playerNames,
+		combatState,
+	);
 	const playerList = contentEl.createEl('ul');
 	playerList.addClass('ddb-initiative-roster-list');
-	for (const playerName of party.playerNames) {
+	for (const playerName of orderedPlayerNames) {
 		const playerItem = playerList.createEl('li');
 		playerItem.addClass('ddb-initiative-roster-player');
 		const isActivePlayer = playerName === activePlayerName;
