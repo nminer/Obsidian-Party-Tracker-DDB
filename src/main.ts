@@ -23,7 +23,10 @@ export default class DdbInitiativePlugin extends Plugin {
 	private ddbAutomator!: DdbAutomator;
 	private lastHealthTurnKey: string | null = null;
 	private healthRefreshRunning = false;
+	private portraitImportRunning = false;
+	private healthRefreshPending = false;
 	private healthErrorNoticeShown = false;
+	private readonly automaticPortraitImportAttempts = new Set<string>();
 	private readonly playerScreenOverlays = new Map<WorkspaceLeaf, HTMLElement>();
 
 	async onload() {
@@ -44,6 +47,9 @@ export default class DdbInitiativePlugin extends Plugin {
 			this.app.workspace.on(
 				'initiative-tracker:save-state',
 				(state) => {
+					if (!isCombatActive(state)) {
+						this.automaticPortraitImportAttempts.clear();
+					}
 					for (const leaf of this.app.workspace.getLeavesOfType(
 						PARTY_ROSTER_VIEW,
 					)) {
@@ -69,6 +75,7 @@ export default class DdbInitiativePlugin extends Plugin {
 		this.registerEvent(
 			this.app.workspace.on('initiative-tracker:unloaded', () => {
 				this.lastHealthTurnKey = null;
+				this.automaticPortraitImportAttempts.clear();
 				this.refreshPlayerScreenOverlay(null);
 				for (const leaf of this.app.workspace.getLeavesOfType(
 					PARTY_ROSTER_VIEW,
@@ -158,7 +165,121 @@ export default class DdbInitiativePlugin extends Plugin {
 			}
 			renderPartyRoster(overlay, this, combatState, false);
 		}
+		if (screenLeaves.length > 0) {
+			const party = getPartyRosters()?.find(
+				(candidate) => candidate.name === this.settings.selectedParty,
+			);
+			if (party) {
+				this.requestMissingPortraitImport(party.name, party.playerNames);
+			}
+		}
 		if (overlayCreated) {
+			this.requestPartyHealthRefresh();
+		}
+	}
+
+	private requestMissingPortraitImport(partyName: string, playerNames: string[]) {
+		const savedPortraits = this.settings.portraitsByParty?.[partyName] ?? {};
+		const missingNames = playerNames.filter(
+			(playerName) => !savedPortraits[playerName],
+		);
+		if (
+			missingNames.length === 0 ||
+			this.portraitImportRunning ||
+			this.healthRefreshRunning
+		) {
+			return;
+		}
+
+		const attemptKey = JSON.stringify([
+			partyName,
+			[...missingNames].sort((left, right) => left.localeCompare(right)),
+		]);
+		if (this.automaticPortraitImportAttempts.has(attemptKey)) {
+			return;
+		}
+		this.automaticPortraitImportAttempts.add(attemptKey);
+		this.portraitImportRunning = true;
+		this.healthRefreshPending = true;
+		void this.importMissingDdbPortraits(partyName, missingNames).finally(() =>
+			this.finishPortraitImport(),
+		);
+	}
+
+	private async importMissingDdbPortraits(
+		partyName: string,
+		playerNames: string[],
+	) {
+		try {
+			const ddbPortraits =
+				await this.ddbAutomator.getCharacterPortraits(partyName);
+			const portraitsByName = new Map(
+				ddbPortraits.map((portrait) => [
+					portrait.name.trim().toLowerCase(),
+					portrait.imageUrl,
+				]),
+			);
+			const partyPortraits = {
+				...(this.settings.portraitsByParty?.[partyName] ?? {}),
+			};
+			let importedCount = 0;
+			for (const playerName of playerNames) {
+				if (partyPortraits[playerName]) {
+					continue;
+				}
+				const imageUrl = portraitsByName.get(playerName.trim().toLowerCase());
+				if (imageUrl) {
+					partyPortraits[playerName] = imageUrl;
+					importedCount += 1;
+				}
+			}
+
+			if (importedCount === 0) {
+				new Notice(
+					`No D&D Beyond portraits matched new party members: ${playerNames.join(', ')}.`,
+				);
+				return;
+			}
+
+			this.settings.portraitsByParty = {
+				...this.settings.portraitsByParty,
+				[partyName]: partyPortraits,
+			};
+			await this.saveSettings();
+			for (const leaf of this.app.workspace.getLeavesOfType(
+				PARTY_ROSTER_VIEW,
+			)) {
+				if (leaf.view instanceof PartyRosterView) {
+					leaf.view.refresh();
+				}
+			}
+			new Notice(
+				`Automatically imported portraits for ${importedCount} new party member${importedCount === 1 ? '' : 's'}.`,
+			);
+		} catch (error) {
+			console.error(
+				'DDB Initiative could not automatically import missing portraits.',
+				error,
+			);
+			const message =
+				error instanceof Error ? error.message : 'Unknown browser error.';
+			new Notice(`Could not automatically import portraits: ${message}`);
+		}
+	}
+
+	private finishPortraitImport() {
+		this.portraitImportRunning = false;
+		this.refreshPlayerScreenOverlay();
+		if (!this.healthRefreshPending || this.portraitImportRunning) {
+			return;
+		}
+
+		this.healthRefreshPending = false;
+		if (
+			isCombatActive() &&
+			(this.playerScreenOverlays.size > 0 ||
+				this.app.workspace.getLeavesOfType(PARTY_ROSTER_VIEW).length > 0)
+		) {
 			this.requestPartyHealthRefresh();
 		}
 	}
@@ -205,7 +326,13 @@ export default class DdbInitiativePlugin extends Plugin {
 			new Notice('Choose an available initiative tracker party first.');
 			return;
 		}
+		if (this.portraitImportRunning || this.healthRefreshRunning) {
+			new Notice('A browser sync is already running. Try again when it finishes.');
+			return;
+		}
 
+		this.portraitImportRunning = true;
+		let importedPortraits = false;
 		try {
 			const ddbPortraits = await this.ddbAutomator.getCharacterPortraits(
 				party.name,
@@ -240,6 +367,7 @@ export default class DdbInitiativePlugin extends Plugin {
 				[party.name]: partyPortraits,
 			};
 			await this.saveSettings();
+			importedPortraits = true;
 			for (const leaf of this.app.workspace.getLeavesOfType(
 				PARTY_ROSTER_VIEW,
 			)) {
@@ -250,12 +378,17 @@ export default class DdbInitiativePlugin extends Plugin {
 			new Notice(
 				`Imported portraits for ${importedCount} of ${party.playerNames.length} party members.`,
 			);
-			this.requestPartyHealthRefresh();
 		} catch (error) {
 			console.error('DDB Initiative could not import D&D Beyond portraits.', error);
 			const message =
 				error instanceof Error ? error.message : 'Unknown browser error.';
 			new Notice(`Could not import D&D Beyond portraits: ${message}`);
+		} finally {
+			this.portraitImportRunning = false;
+			this.refreshPlayerScreenOverlay();
+			if (importedPortraits) {
+				this.requestPartyHealthRefresh();
+			}
 		}
 	}
 
@@ -263,10 +396,15 @@ export default class DdbInitiativePlugin extends Plugin {
 		if (this.healthRefreshRunning) {
 			return;
 		}
+		if (this.portraitImportRunning) {
+			this.healthRefreshPending = true;
+			return;
+		}
 
 		this.healthRefreshRunning = true;
 		void this.refreshPartyHealth().finally(() => {
 			this.healthRefreshRunning = false;
+			this.refreshPlayerScreenOverlay();
 		});
 	}
 

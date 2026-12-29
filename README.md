@@ -37,9 +37,11 @@ starting or restarting the dedicated browser.
 
 When **TTRPG Tools - Player Screen** is enabled and its screen window is open,
 the party roster appears as an overlay at the top during combat and is removed
-when combat ends. This integration uses the screen view's current internal
-view type because the plugin does not expose a public overlay API; changes to
-that plugin may require updating the integration.
+when combat ends. At combat start, portraits missing for party members are
+imported automatically from the matching D&D Beyond campaign. This integration
+uses the screen view's current internal view type because the plugin does not
+expose a public overlay API; changes to that plugin may require updating the
+integration.
 
 ## Development
 
