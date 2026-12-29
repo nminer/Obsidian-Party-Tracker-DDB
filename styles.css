@@ -5,11 +5,11 @@
 }
 
 .ddb-initiative-player-screen-overlay {
-	left: 0;
+	left: clamp(2rem, 4vw, 4rem);
 	pointer-events: none;
 	position: fixed;
-	right: 0;
-	top: 0;
+	right: clamp(2rem, 4vw, 4rem);
+	top: clamp(2rem, 4vh, 3rem);
 	z-index: 1000;
 }
 
@@ -48,7 +48,7 @@
 }
 
 .ddb-initiative-player-screen-overlay .ddb-initiative-roster {
-	padding-top: 1.5rem;
+	padding: 0.5rem 0 1rem;
 }
 
 .ddb-initiative-roster {
@@ -143,6 +143,7 @@
 }
 
 .ddb-initiative-player-screen-overlay .ddb-initiative-roster-list {
+	padding: 0.75rem 4rem;
 	overflow-x: clip;
 }
 
