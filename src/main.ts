@@ -139,12 +139,25 @@ export default class DdbInitiativePlugin extends Plugin {
 		const activeCombat = isCombatActive(combatState);
 
 		for (const [leaf, overlay] of this.playerScreenOverlays) {
-			if (!activeCombat || !screenLeafSet.has(leaf) || !overlay.isConnected) {
+			if (
+				!screenLeafSet.has(leaf) ||
+				!overlay.isConnected ||
+				overlay.parentElement !== leaf.view?.containerEl
+			) {
 				overlay.remove();
 				this.playerScreenOverlays.delete(leaf);
 			}
 		}
 		if (!activeCombat) {
+			for (const leaf of screenLeaves) {
+				leaf.view?.containerEl
+					.querySelectorAll('.ddb-initiative-player-screen-overlay')
+					.forEach((overlay) => overlay.remove());
+			}
+			for (const overlay of this.playerScreenOverlays.values()) {
+				overlay.remove();
+			}
+			this.playerScreenOverlays.clear();
 			return;
 		}
 
@@ -154,15 +167,27 @@ export default class DdbInitiativePlugin extends Plugin {
 			if (!view) {
 				continue;
 			}
-			let overlay = this.playerScreenOverlays.get(leaf);
+			const existingOverlays = Array.from(
+				view.containerEl.querySelectorAll<HTMLElement>(
+					'.ddb-initiative-player-screen-overlay',
+				),
+			);
+			let overlay =
+				this.playerScreenOverlays.get(leaf) ??
+				existingOverlays.shift() ??
+				null;
+			for (const duplicate of existingOverlays) {
+				if (duplicate !== overlay) {
+					duplicate.remove();
+				}
+			}
 			if (!overlay || overlay.parentElement !== view.containerEl) {
-				overlay?.remove();
 				overlay = view.containerEl.createDiv({
 					cls: 'ddb-initiative-player-screen-overlay',
 				});
-				this.playerScreenOverlays.set(leaf, overlay);
 				overlayCreated = true;
 			}
+			this.playerScreenOverlays.set(leaf, overlay);
 			renderPartyRoster(overlay, this, combatState, false);
 		}
 		if (screenLeaves.length > 0) {

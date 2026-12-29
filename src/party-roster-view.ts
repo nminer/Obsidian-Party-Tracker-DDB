@@ -1,6 +1,7 @@
 import { ItemView, WorkspaceLeaf } from 'obsidian';
 import {
 	getActivePlayerName,
+	getNextPartyPlayerName,
 	getPartyPlayersInInitiativeOrder,
 	getPartyRosters,
 } from './initiative-tracker';
@@ -78,6 +79,10 @@ export function renderPartyRoster(
 		party.playerNames,
 		combatState,
 	);
+	const nextPlayerName = getNextPartyPlayerName(
+		party.playerNames,
+		combatState,
+	);
 	const playerList = contentEl.createEl('ul');
 	playerList.addClass('ddb-initiative-roster-list');
 	if (!showPartyName) {
@@ -91,8 +96,16 @@ export function renderPartyRoster(
 		const playerItem = playerList.createEl('li');
 		playerItem.addClass('ddb-initiative-roster-player');
 		const isActivePlayer = playerName === activePlayerName;
+		const isNextPlayer =
+			playerName.trim().toLowerCase() !==
+				activePlayerName?.trim().toLowerCase() &&
+			playerName.trim().toLowerCase() ===
+			nextPlayerName?.trim().toLowerCase();
 		if (isActivePlayer) {
 			playerItem.addClass('ddb-initiative-roster-player-active');
+		}
+		if (isNextPlayer) {
+			playerItem.addClass('ddb-initiative-roster-player-next');
 		}
 		const imageUrl =
 			plugin.settings.portraitsByParty?.[party.name]?.[playerName];
@@ -127,11 +140,13 @@ export function renderPartyRoster(
 			health.current >= 0 &&
 			health.max > 0
 		) {
+			const healthRatio = Math.min(1, health.current / health.max);
+			const healthHue = Math.round(healthRatio ** 1.8 * 120);
 			playerItem.createSpan({
 				text: `${health.current} / ${health.max} HP`,
 				cls: 'ddb-initiative-roster-hit-points',
 			});
-			playerItem.createEl('progress', {
+			const healthBar = playerItem.createEl('progress', {
 				attr: {
 					max: String(health.max),
 					value: String(Math.min(health.current, health.max)),
@@ -139,6 +154,10 @@ export function renderPartyRoster(
 				},
 				cls: 'ddb-initiative-roster-health-bar',
 			});
+			healthBar.style.setProperty(
+				'--ddb-initiative-health-hue',
+				String(healthHue),
+			);
 		}
 	}
 }

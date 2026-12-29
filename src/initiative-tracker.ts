@@ -179,6 +179,50 @@ export function getPartyPlayersInInitiativeOrder(
 		.map(({ name }) => name);
 }
 
+export function getNextPartyPlayerName(
+	playerNames: string[],
+	state?: unknown,
+): string | null {
+	const combatState =
+		state === undefined
+			? window.InitiativeTracker?.plugin?.data?.state
+			: state;
+	if (
+		!isRecord(combatState) ||
+		combatState.state !== true ||
+		!isUnknownArray(combatState.creatures) ||
+		combatState.creatures.length === 0
+	) {
+		return null;
+	}
+
+	const activeIndex = combatState.creatures.findIndex(
+		(creature) => isRecord(creature) && creature.active === true,
+	);
+	if (activeIndex < 0) {
+		return null;
+	}
+
+	const partyNames = new Set(
+		playerNames.map((playerName) => playerName.trim().toLowerCase()),
+	);
+	for (let offset = 1; offset <= combatState.creatures.length; offset += 1) {
+		const creature =
+			combatState.creatures[
+				(activeIndex + offset) % combatState.creatures.length
+			];
+		if (
+			isRecord(creature) &&
+			creature.player === true &&
+			typeof creature.name === 'string' &&
+			partyNames.has(creature.name.trim().toLowerCase())
+		) {
+			return creature.name;
+		}
+	}
+	return null;
+}
+
 export function getActiveTurnKey(state?: unknown): string | null {
 	const combatState =
 		state === undefined
