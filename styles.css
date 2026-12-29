@@ -1,3 +1,22 @@
+.workspace-leaf-content[data-type="ddb-initiative-party-roster"],
+.workspace-leaf-content[data-type="ddb-initiative-party-roster"] .view-content,
+.ddb-initiative-roster {
+	background-color: transparent;
+}
+
+.ddb-initiative-player-screen-overlay {
+	left: 0;
+	pointer-events: none;
+	position: fixed;
+	right: 0;
+	top: 0;
+	z-index: 1000;
+}
+
+.ddb-initiative-player-screen-overlay .ddb-initiative-roster-list {
+	pointer-events: auto;
+}
+
 .ddb-initiative-roster {
 	padding: 1rem;
 }

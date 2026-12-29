@@ -101,6 +101,14 @@ export function getActivePlayerName(state?: unknown): string | null {
 	return activePlayerName;
 }
 
+export function isCombatActive(state?: unknown): boolean {
+	const combatState =
+		state === undefined
+			? window.InitiativeTracker?.plugin?.data?.state
+			: state;
+	return isRecord(combatState) && combatState.state === true;
+}
+
 export function getActiveTurnKey(state?: unknown): string | null {
 	const combatState =
 		state === undefined

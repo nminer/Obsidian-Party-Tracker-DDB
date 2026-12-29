@@ -1,12 +1,22 @@
-import { Modal, Notice, Plugin, Setting } from 'obsidian';
+import { Modal, Notice, Plugin, Setting, type WorkspaceLeaf } from 'obsidian';
 import { DdbAutomator } from './ddb-automator';
-import { getActiveTurnKey, getPartyRosters } from './initiative-tracker';
-import { PartyRosterView, PARTY_ROSTER_VIEW } from './party-roster-view';
+import {
+	getActiveTurnKey,
+	getPartyRosters,
+	isCombatActive,
+} from './initiative-tracker';
+import {
+	PartyRosterView,
+	PARTY_ROSTER_VIEW,
+	renderPartyRoster,
+} from './party-roster-view';
 import {
 	DEFAULT_SETTINGS,
 	DdbInitiativeSettings,
 	DdbInitiativeSettingTab,
 } from './settings';
+
+const PLAYER_SCREEN_VIEW_TYPE = 'ttrpg-tools-screen-view';
 
 export default class DdbInitiativePlugin extends Plugin {
 	settings!: DdbInitiativeSettings;
@@ -14,6 +24,7 @@ export default class DdbInitiativePlugin extends Plugin {
 	private lastHealthTurnKey: string | null = null;
 	private healthRefreshRunning = false;
 	private healthErrorNoticeShown = false;
+	private readonly playerScreenOverlays = new Map<WorkspaceLeaf, HTMLElement>();
 
 	async onload() {
 		this.settings = Object.assign(
@@ -23,6 +34,7 @@ export default class DdbInitiativePlugin extends Plugin {
 		);
 		this.ddbAutomator = new DdbAutomator(this);
 		this.register(() => this.ddbAutomator.close());
+		this.register(() => this.clearPlayerScreenOverlays());
 
 		this.registerView(
 			PARTY_ROSTER_VIEW,
@@ -39,12 +51,14 @@ export default class DdbInitiativePlugin extends Plugin {
 							leaf.view.refresh(state);
 						}
 					}
+					this.refreshPlayerScreenOverlay(state);
 					const turnKey = getActiveTurnKey(state);
 					if (turnKey !== this.lastHealthTurnKey) {
 						this.lastHealthTurnKey = turnKey;
 						if (
 							turnKey &&
-							this.app.workspace.getLeavesOfType(PARTY_ROSTER_VIEW).length
+							(this.app.workspace.getLeavesOfType(PARTY_ROSTER_VIEW).length ||
+								this.playerScreenOverlays.size > 0)
 						) {
 							this.requestPartyHealthRefresh();
 						}
@@ -55,6 +69,7 @@ export default class DdbInitiativePlugin extends Plugin {
 		this.registerEvent(
 			this.app.workspace.on('initiative-tracker:unloaded', () => {
 				this.lastHealthTurnKey = null;
+				this.refreshPlayerScreenOverlay(null);
 				for (const leaf of this.app.workspace.getLeavesOfType(
 					PARTY_ROSTER_VIEW,
 				)) {
@@ -63,6 +78,11 @@ export default class DdbInitiativePlugin extends Plugin {
 					}
 				}
 			}),
+		);
+		this.registerEvent(
+			this.app.workspace.on('layout-change', () =>
+				this.refreshPlayerScreenOverlay(),
+			),
 		);
 		this.addSettingTab(new DdbInitiativeSettingTab(this.app, this));
 
@@ -96,10 +116,58 @@ export default class DdbInitiativePlugin extends Plugin {
 					this.restartDdbBrowser(),
 				).open(),
 		});
+		this.refreshPlayerScreenOverlay();
 	}
 
 	async saveSettings() {
 		await this.saveData(this.settings);
+		this.refreshPlayerScreenOverlay();
+	}
+
+	private refreshPlayerScreenOverlay(combatState?: unknown) {
+		const screenLeaves = this.app.workspace.getLeavesOfType(
+			PLAYER_SCREEN_VIEW_TYPE,
+		);
+		const screenLeafSet = new Set(screenLeaves);
+		const activeCombat = isCombatActive(combatState);
+
+		for (const [leaf, overlay] of this.playerScreenOverlays) {
+			if (!activeCombat || !screenLeafSet.has(leaf) || !overlay.isConnected) {
+				overlay.remove();
+				this.playerScreenOverlays.delete(leaf);
+			}
+		}
+		if (!activeCombat) {
+			return;
+		}
+
+		let overlayCreated = false;
+		for (const leaf of screenLeaves) {
+			const view = leaf.view;
+			if (!view) {
+				continue;
+			}
+			let overlay = this.playerScreenOverlays.get(leaf);
+			if (!overlay || overlay.parentElement !== view.containerEl) {
+				overlay?.remove();
+				overlay = view.containerEl.createDiv({
+					cls: 'ddb-initiative-player-screen-overlay',
+				});
+				this.playerScreenOverlays.set(leaf, overlay);
+				overlayCreated = true;
+			}
+			renderPartyRoster(overlay, this, combatState, false);
+		}
+		if (overlayCreated) {
+			this.requestPartyHealthRefresh();
+		}
+	}
+
+	private clearPlayerScreenOverlays() {
+		for (const overlay of this.playerScreenOverlays.values()) {
+			overlay.remove();
+		}
+		this.playerScreenOverlays.clear();
 	}
 
 	private async openPartyRoster() {

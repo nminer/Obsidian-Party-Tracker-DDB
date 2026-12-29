@@ -35,7 +35,11 @@ clear the saved session. Portrait URLs are stored in the plugin's `data.json`.
 If a normal sign-in window is still using the profile, close it manually before
 starting or restarting the dedicated browser.
 
-A transparent top banner is a planned follow-up feature.
+When **TTRPG Tools - Player Screen** is enabled and its screen window is open,
+the party roster appears as an overlay at the top during combat and is removed
+when combat ends. This integration uses the screen view's current internal
+view type because the plugin does not expose a public overlay API; changes to
+that plugin may require updating the integration.
 
 ## Development
 
