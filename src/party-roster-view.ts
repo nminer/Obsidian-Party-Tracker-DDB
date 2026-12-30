@@ -248,8 +248,19 @@ export function renderPartyRoster(
 		const health: CharacterHealth | undefined =
 			plugin.settings.healthByParty?.[party.name]?.[playerName];
 		renderPlayerHealth(playerItem, playerName, health);
-		renderConditionIcons(playerItem, plugin, health?.conditions ?? []);
+		renderConditionIcons(
+			playerItem,
+			plugin,
+			getPlayerConditions(health),
+		);
 	}
+}
+
+function getPlayerConditions(health: CharacterHealth | undefined): string[] {
+	const conditions = health?.conditions ?? [];
+	return health && health.current <= 0
+		? [...conditions, 'unconscious']
+		: conditions;
 }
 
 function renderConditionIcons(
@@ -388,16 +399,12 @@ function updateRosterInPlace(
 			}
 		}
 
-		renderPlayerHealth(
-			playerItem,
-			playerName,
-			plugin.settings.healthByParty?.[partyName]?.[playerName],
-		);
+		const health = plugin.settings.healthByParty?.[partyName]?.[playerName];
+		renderPlayerHealth(playerItem, playerName, health);
 		renderConditionIcons(
 			playerItem,
 			plugin,
-			plugin.settings.healthByParty?.[partyName]?.[playerName]?.conditions ??
-				[],
+			getPlayerConditions(health),
 		);
 	}
 }
