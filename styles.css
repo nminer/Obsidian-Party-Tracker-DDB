@@ -28,10 +28,11 @@
 }
 
 .ddb-initiative-active-non-party-combatant::before {
-	animation: ddb-initiative-turn-pulse 4s ease-in-out infinite;
-	background: linear-gradient(90deg, #420202a1 0%, #58030aa1 50%, #971a0aa1 100%);
+	animation: ddb-initiative-turn-pulse-monster 2s 2s ease-in-out infinite alternate;
+	background: linear-gradient(160deg, #420202cb 0%, #58030acb 50%, #000000cb 100%);
+	border: #000000cb solid 1px;
 	border-radius: 5%;
-	box-shadow: 0 0 24px 10px rgba(255, 0, 0, 0.48);
+	box-shadow: 0 0 34px 15px rgba(255, 0, 0, 0.48);
 	content: '';
 	inset: -1rem;
 	pointer-events: none;
@@ -157,12 +158,12 @@
 	animation: ddb-initiative-turn-pulse 2s ease-in-out infinite;
 	background: radial-gradient(
 		ellipse,
-		rgba(35, 145, 255, 0.5) 0%,
-		rgba(35, 145, 255, 0.24) 55%,
+		rgba(35, 145, 255, 0.7) 0%,
+		rgba(35, 145, 255, 0.64) 55%,
 		transparent 78%
 	);
 	border-radius: 1rem;
-	box-shadow: 0 0 24px 10px rgba(255, 238, 0, 0.48);
+	box-shadow: 0 0 30px 15px rgba(255, 238, 0, 0.68);
 	content: '';
 	inset: -0.75rem;
 	pointer-events: none;
@@ -178,13 +179,22 @@
 @keyframes ddb-initiative-turn-pulse {
 	0%,
 	100% {
-		opacity: 0.45;
+		opacity: 0.65;
 		transform: scale(0.98);
 	}
 	50% {
 		opacity: 1;
 		transform: scale(1.04);
 	}
+}
+
+@keyframes ddb-initiative-turn-pulse-monster {
+  0% {
+    box-shadow: 0 0px 10px 0px rgb(255, 0, 0);
+  }
+  100% {
+    box-shadow: 0 0px 28px 10px rgb(255, 0, 0);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

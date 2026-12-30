@@ -375,7 +375,7 @@ function renderActiveNonPartyCombatant(
 	}
 	const displayName =
 		combatant.number !== null && combatant.number > 0
-			? `${combatant.name}(${combatant.number + 1})`
+			? `${combatant.name}(${combatant.number})`
 			: combatant.name;
 	const imageUrl =
 		getStatblockImageUrl(plugin, combatant) ??
