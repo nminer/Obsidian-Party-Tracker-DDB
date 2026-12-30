@@ -61,12 +61,11 @@ export function renderPartyRoster(
 	combatState?: unknown,
 	showPartyName = true,
 ) {
-	contentEl.empty();
-	contentEl.addClass('ddb-initiative-roster');
 	const activePlayerName = getActivePlayerName(combatState);
-
 	const parties = getPartyRosters();
 	if (!parties) {
+		contentEl.empty();
+		contentEl.addClass('ddb-initiative-roster');
 		contentEl.createEl('p', {
 			text: 'Enable or update initiative tracker to load party names.',
 		});
@@ -77,31 +76,19 @@ export function renderPartyRoster(
 		(candidate) => candidate.name === plugin.settings.selectedParty,
 	);
 	if (!party) {
+		contentEl.empty();
+		contentEl.addClass('ddb-initiative-roster');
 		contentEl.createEl('p', {
 			text: 'Choose an available party in ddb initiative settings.',
 		});
 		return;
 	}
 
-	if (showPartyName) {
-		contentEl.createEl('h2', { text: party.name });
-	}
 	if (showPartyName && party.playerNames.length === 0) {
+		contentEl.empty();
+		contentEl.addClass('ddb-initiative-roster');
+		contentEl.createEl('h2', { text: party.name });
 		contentEl.createEl('p', { text: 'This party has no players.' });
-		return;
-	}
-
-	if (!showPartyName) {
-		const activeCombatant = getActiveNonPartyCombatant(
-			party.playerNames,
-			combatState,
-		);
-		if (activeCombatant) {
-			renderActiveNonPartyCombatant(contentEl, plugin, activeCombatant);
-		}
-	}
-
-	if (party.playerNames.length === 0) {
 		return;
 	}
 
@@ -113,8 +100,64 @@ export function renderPartyRoster(
 		party.playerNames,
 		combatState,
 	);
+	const activeCombatant = showPartyName
+		? null
+		: getActiveNonPartyCombatant(party.playerNames, combatState);
+	const existingList = contentEl.querySelector<HTMLUListElement>(
+		'.ddb-initiative-roster-list',
+	);
+	if (
+		existingList &&
+		canUpdateRosterInPlace(
+			existingList,
+			party.name,
+			orderedPlayerNames,
+			showPartyName,
+		)
+	) {
+		updateRosterInPlace(
+			existingList,
+			plugin,
+			party.name,
+			activePlayerName,
+			nextPlayerName,
+			isCombatActive(combatState),
+		);
+		if (!showPartyName) {
+			contentEl
+				.querySelectorAll('.ddb-initiative-active-non-party-combatant')
+				.forEach((card) => card.remove());
+			if (activeCombatant) {
+				renderActiveNonPartyCombatant(contentEl, plugin, activeCombatant);
+			}
+		}
+		return;
+	}
+
+	const existingPortraits = new Map<string, HTMLImageElement>();
+	for (const image of Array.from(
+		contentEl.querySelectorAll<HTMLImageElement>(
+			'.ddb-initiative-roster-portrait',
+		),
+	)) {
+		existingPortraits.set(image.alt, image);
+	}
+	contentEl.empty();
+	contentEl.addClass('ddb-initiative-roster');
+	if (showPartyName) {
+		contentEl.createEl('h2', { text: party.name });
+	}
+	if (activeCombatant) {
+		renderActiveNonPartyCombatant(contentEl, plugin, activeCombatant);
+	}
+	if (party.playerNames.length === 0) {
+		return;
+	}
+
 	const playerList = contentEl.createEl('ul');
 	playerList.addClass('ddb-initiative-roster-list');
+	playerList.dataset.partyName = party.name;
+	playerList.dataset.showPartyName = String(showPartyName);
 	if (isCombatActive(combatState)) {
 		playerList.addClass('ddb-initiative-roster-list-combat-active');
 	}
@@ -128,6 +171,7 @@ export function renderPartyRoster(
 	for (const playerName of orderedPlayerNames) {
 		const playerItem = playerList.createEl('li');
 		playerItem.addClass('ddb-initiative-roster-player');
+		playerItem.dataset.playerName = playerName;
 		const isActivePlayer = playerName === activePlayerName;
 		const isNextPlayer =
 			playerName.trim().toLowerCase() !==
@@ -143,14 +187,20 @@ export function renderPartyRoster(
 		const imageUrl =
 			plugin.settings.portraitsByParty?.[party.name]?.[playerName] ||
 			getBundledImageUrl(plugin, unknownPlayerImage);
-		playerItem.createEl('img', {
-			attr: {
-				src: imageUrl,
-				alt: `${playerName} portrait`,
-				loading: 'lazy',
-			},
-			cls: 'ddb-initiative-roster-portrait',
-		});
+		const portraitAlt = `${playerName} portrait`;
+		const existingPortrait = existingPortraits.get(portraitAlt);
+		if (existingPortrait?.getAttribute('src') === imageUrl) {
+			playerItem.appendChild(existingPortrait);
+		} else {
+			playerItem.createEl('img', {
+				attr: {
+					src: imageUrl,
+					alt: portraitAlt,
+					loading: 'lazy',
+				},
+				cls: 'ddb-initiative-roster-portrait',
+			});
+		}
 		if (isActivePlayer) {
 			playerItem.createEl('strong', {
 				text: playerName,
@@ -165,32 +215,150 @@ export function renderPartyRoster(
 
 		const health: CharacterHealth | undefined =
 			plugin.settings.healthByParty?.[party.name]?.[playerName];
-		if (
-			health &&
-			Number.isFinite(health.current) &&
-			Number.isFinite(health.max) &&
-			health.current >= 0 &&
-			health.max > 0
-		) {
-			const healthRatio = Math.min(1, health.current / health.max);
-			const healthHue = Math.round(healthRatio ** 1.8 * 120);
-			playerItem.createSpan({
-				text: `${health.current} / ${health.max} HP`,
-				cls: 'ddb-initiative-roster-hit-points',
-			});
-			const healthBar = playerItem.createEl('progress', {
-				attr: {
-					max: String(health.max),
-					value: String(Math.min(health.current, health.max)),
-					'aria-label': `${playerName} hit points`,
-				},
-				cls: 'ddb-initiative-roster-health-bar',
-			});
-			healthBar.style.setProperty(
-				'--ddb-initiative-health-hue',
-				String(healthHue),
-			);
+		renderPlayerHealth(playerItem, playerName, health);
+	}
+}
+
+function canUpdateRosterInPlace(
+	list: HTMLUListElement,
+	partyName: string,
+	playerNames: string[],
+	showPartyName: boolean,
+): boolean {
+	if (
+		list.dataset.partyName !== partyName ||
+		list.dataset.showPartyName !== String(showPartyName)
+	) {
+		return false;
+	}
+	const playerItems = Array.from(
+		list.querySelectorAll<HTMLLIElement>('.ddb-initiative-roster-player'),
+	);
+	return (
+		playerItems.length === playerNames.length &&
+		playerNames.every(
+			(playerName, index) =>
+				playerItems[index]?.dataset.playerName === playerName,
+		)
+	);
+}
+
+function updateRosterInPlace(
+	list: HTMLUListElement,
+	plugin: DdbInitiativePlugin,
+	partyName: string,
+	activePlayerName: string | null,
+	nextPlayerName: string | null,
+	combatActive: boolean,
+) {
+	list.classList.toggle(
+		'ddb-initiative-roster-list-combat-active',
+		combatActive,
+	);
+	for (const playerItem of Array.from(
+		list.querySelectorAll<HTMLLIElement>('.ddb-initiative-roster-player'),
+	)) {
+		const playerName = playerItem.dataset.playerName;
+		if (!playerName) {
+			continue;
 		}
+		const isActivePlayer = playerName === activePlayerName;
+		const isNextPlayer =
+			playerName.trim().toLowerCase() !==
+				activePlayerName?.trim().toLowerCase() &&
+			playerName.trim().toLowerCase() ===
+				nextPlayerName?.trim().toLowerCase();
+		playerItem.classList.toggle(
+			'ddb-initiative-roster-player-active',
+			isActivePlayer,
+		);
+		playerItem.classList.toggle(
+			'ddb-initiative-roster-player-next',
+			isNextPlayer,
+		);
+
+		const nameElement = playerItem.querySelector<HTMLElement>(
+			'.ddb-initiative-roster-name',
+		);
+		if (nameElement) {
+			const expectedTag = isActivePlayer ? 'STRONG' : 'SPAN';
+			if (nameElement.tagName !== expectedTag) {
+				const replacement = playerItem.createEl(
+					isActivePlayer ? 'strong' : 'span',
+					{
+						text: playerName,
+						cls: nameElement.className,
+					},
+				);
+				nameElement.replaceWith(replacement);
+			} else {
+				nameElement.textContent = playerName;
+			}
+		}
+
+		renderPlayerHealth(
+			playerItem,
+			playerName,
+			plugin.settings.healthByParty?.[partyName]?.[playerName],
+		);
+	}
+}
+
+function renderPlayerHealth(
+	playerItem: HTMLLIElement,
+	playerName: string,
+	health: CharacterHealth | undefined,
+) {
+	const validHealth =
+		health &&
+		Number.isFinite(health.current) &&
+		Number.isFinite(health.max) &&
+		health.current >= 0 &&
+		health.max > 0;
+	const hitPoints = playerItem.querySelector<HTMLElement>(
+		'.ddb-initiative-roster-hit-points',
+	);
+	const healthBar = playerItem.querySelector<HTMLProgressElement>(
+		'.ddb-initiative-roster-health-bar',
+	);
+	if (!validHealth) {
+		hitPoints?.remove();
+		healthBar?.remove();
+		return;
+	}
+
+	const healthRatio = Math.min(1, health.current / health.max);
+	const healthHue = Math.round(healthRatio ** 1.8 * 120);
+	if (hitPoints) {
+		hitPoints.textContent = `${health.current} / ${health.max} HP`;
+	} else {
+		playerItem.createSpan({
+			text: `${health.current} / ${health.max} HP`,
+			cls: 'ddb-initiative-roster-hit-points',
+		});
+	}
+
+	if (healthBar) {
+		healthBar.max = health.max;
+		healthBar.value = Math.min(health.current, health.max);
+		healthBar.setAttribute('aria-label', `${playerName} hit points`);
+		healthBar.style.setProperty(
+			'--ddb-initiative-health-hue',
+			String(healthHue),
+		);
+	} else {
+		const newHealthBar = playerItem.createEl('progress', {
+			attr: {
+				max: String(health.max),
+				value: String(Math.min(health.current, health.max)),
+				'aria-label': `${playerName} hit points`,
+			},
+			cls: 'ddb-initiative-roster-health-bar',
+		});
+		newHealthBar.style.setProperty(
+			'--ddb-initiative-health-hue',
+			String(healthHue),
+		);
 	}
 }
 
