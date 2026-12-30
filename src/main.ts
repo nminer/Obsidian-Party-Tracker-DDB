@@ -101,7 +101,7 @@ export default class DdbInitiativePlugin extends Plugin {
 		this.addCommand({
 			id: 'import-ddb-portraits',
 			name: 'Import d&d beyond character portraits',
-			callback: () => this.importDdbPortraits(),
+			callback: () => this.refreshDdbPortraits(),
 		});
 		this.addCommand({
 			id: 'sign-in-dnd-beyond',
@@ -355,7 +355,7 @@ export default class DdbInitiativePlugin extends Plugin {
 		this.requestPartyHealthRefresh();
 	}
 
-	private async importDdbPortraits() {
+	async refreshDdbPortraits() {
 		const parties = getPartyRosters();
 		const party = parties?.find(
 			(candidate) => candidate.name === this.settings.selectedParty,

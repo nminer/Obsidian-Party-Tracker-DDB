@@ -24,11 +24,12 @@
 	position: fixed;
 	top: 62%;
 	transform: translate(-50%, -50%);
+	z-index: 2;
 }
 
 .ddb-initiative-active-non-party-combatant::before {
 	animation: ddb-initiative-turn-pulse 4s ease-in-out infinite;
-	background: linear-gradient(90deg, #42020277 0%, #58030a77 50%, #971a0a77 100%);
+	background: linear-gradient(90deg, #420202a1 0%, #58030aa1 50%, #971a0aa1 100%);
 	border-radius: 5%;
 	box-shadow: 0 0 24px 10px rgba(255, 0, 0, 0.48);
 	content: '';
@@ -122,6 +123,14 @@
 	flex-direction: column;
 	gap: 0.5rem;
 	text-align: center;
+	transition: opacity 180ms ease;
+}
+
+.ddb-initiative-roster-list-combat-active
+	.ddb-initiative-roster-player:not(.ddb-initiative-roster-player-active):not(
+		.ddb-initiative-roster-player-next
+	) {
+	opacity: 0.6;
 }
 
 .ddb-initiative-roster-player-active {

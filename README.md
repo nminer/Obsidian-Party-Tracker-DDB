@@ -25,6 +25,8 @@ above the names in a horizontally scrolling row.
    before combat. The plugin opens the isolated
    browser profile with debugging enabled, finds the campaign whose lowercase,
    hyphenated name matches the party, and imports matching character portraits.
+   Use **Refresh all portraits** in plugin settings to fetch them again and
+   replace saved images when matching portraits are found.
 5. To display the overlay, open the **TTRPG Tools - Player Screen** window. The
    roster appears there automatically during combat. **Open party roster**
    remains available if you also want a separate roster window; it is not

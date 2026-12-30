@@ -12,6 +12,7 @@ import {
 	getNextPartyPlayerName,
 	getPartyPlayersInInitiativeOrder,
 	getPartyRosters,
+	isCombatActive,
 } from './initiative-tracker';
 import DdbInitiativePlugin from './main';
 import type { CharacterHealth } from './settings';
@@ -114,6 +115,9 @@ export function renderPartyRoster(
 	);
 	const playerList = contentEl.createEl('ul');
 	playerList.addClass('ddb-initiative-roster-list');
+	if (isCombatActive(combatState)) {
+		playerList.addClass('ddb-initiative-roster-list-combat-active');
+	}
 	if (!showPartyName) {
 		playerList.addClass('ddb-initiative-roster-list-player-screen');
 		playerList.style.setProperty(

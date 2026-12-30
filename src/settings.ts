@@ -79,5 +79,16 @@ export class DdbInitiativeSettingTab extends PluginSettingTab {
 					.setButtonText('Sign in to D&D Beyond')
 					.onClick(() => void this.plugin.openDdbLoginBrowser()),
 			);
+
+		new Setting(containerEl)
+			.setName('Player portraits')
+			.setDesc(
+				'Re-fetch portraits for every member of the selected party and replace saved images when a match is found.',
+			)
+			.addButton((button) =>
+				button
+					.setButtonText('Refresh all portraits')
+					.onClick(() => void this.plugin.refreshDdbPortraits()),
+			);
 	}
 }
