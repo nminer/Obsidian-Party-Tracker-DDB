@@ -1,5 +1,8 @@
 import { Modal, Notice, Plugin, Setting, type WorkspaceLeaf } from 'obsidian';
-import { DdbAutomator } from './ddb-automator';
+import {
+	DdbAutomator,
+	type DdbCharacterHealth,
+} from './ddb-automator';
 import {
 	getActiveTurnKey,
 	getPartyRosters,
@@ -18,6 +21,10 @@ import {
 
 const PLAYER_SCREEN_VIEW_TYPE = 'ttrpg-tools-screen-view';
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null;
+}
+
 export default class DdbInitiativePlugin extends Plugin {
 	settings!: DdbInitiativeSettings;
 	private ddbAutomator!: DdbAutomator;
@@ -26,6 +33,8 @@ export default class DdbInitiativePlugin extends Plugin {
 	private portraitImportRunning = false;
 	private healthRefreshPending = false;
 	private healthErrorNoticeShown = false;
+	private armorClassNoticeShown = false;
+	private trackerSyncNoticeShown = false;
 	private readonly automaticPortraitImportAttempts = new Set<string>();
 	private readonly playerScreenOverlays = new Map<WorkspaceLeaf, HTMLElement>();
 
@@ -455,9 +464,18 @@ export default class DdbInitiativePlugin extends Plugin {
 		}
 
 		try {
+			const fallbackMaxByName: Record<string, number> = {};
+			for (const [playerName, health] of Object.entries(
+				this.settings.healthByParty?.[party.name] ?? {},
+			)) {
+				if (Number.isFinite(health.max) && health.max > 0) {
+					fallbackMaxByName[playerName] = health.max;
+				}
+			}
 			const result = await this.ddbAutomator.getCharacterHealth(
 				party.name,
 				party.playerNames,
+				fallbackMaxByName,
 			);
 			const currentPartyHealth = {
 				...(this.settings.healthByParty?.[party.name] ?? {}),
@@ -469,6 +487,49 @@ export default class DdbInitiativePlugin extends Plugin {
 			};
 			await this.saveSettings();
 			this.healthErrorNoticeShown = false;
+
+			const missingArmorClassNames = Object.entries(result.healthByName)
+				.filter(([, health]) => health.ac === undefined)
+				.map(([playerName]) => playerName);
+			if (missingArmorClassNames.length > 0) {
+				if (!this.armorClassNoticeShown) {
+					new Notice(
+						`Could not find D&D Beyond AC for: ${missingArmorClassNames.join(', ')}.`,
+					);
+					this.armorClassNoticeShown = true;
+				}
+			} else {
+				this.armorClassNoticeShown = false;
+			}
+
+			try {
+				const missingTrackerPlayers =
+					await this.syncInitiativeTrackerStats(
+						party.playerNames,
+						result.healthByName,
+					);
+				if (missingTrackerPlayers.length > 0) {
+					if (!this.trackerSyncNoticeShown) {
+						new Notice(
+							`Could not find Initiative Tracker player data for: ${missingTrackerPlayers.join(', ')}.`,
+						);
+						this.trackerSyncNoticeShown = true;
+					}
+				} else {
+					this.trackerSyncNoticeShown = false;
+				}
+			} catch (error) {
+				console.error(
+					'DDB Initiative could not sync D&D Beyond stats to Initiative Tracker.',
+					error,
+				);
+				if (!this.trackerSyncNoticeShown) {
+					const message =
+						error instanceof Error ? error.message : 'Unknown tracker error.';
+					new Notice(`Could not update Initiative Tracker stats: ${message}`);
+					this.trackerSyncNoticeShown = true;
+				}
+			}
 
 			for (const leaf of this.app.workspace.getLeavesOfType(
 				PARTY_ROSTER_VIEW,
@@ -491,6 +552,118 @@ export default class DdbInitiativePlugin extends Plugin {
 				this.healthErrorNoticeShown = true;
 			}
 		}
+	}
+
+	private async syncInitiativeTrackerStats(
+		playerNames: string[],
+		healthByName: Record<string, DdbCharacterHealth>,
+	): Promise<string[]> {
+		const trackerPlugin = window.InitiativeTracker?.plugin;
+		if (!trackerPlugin) {
+			throw new Error('Initiative Tracker is unavailable.');
+		}
+
+		const playerRecords = trackerPlugin.data?.players;
+		if (!Array.isArray(playerRecords)) {
+			throw new Error('Initiative Tracker player data is unavailable.');
+		}
+
+		const healthByNormalizedName = new Map(
+			Object.entries(healthByName).map(([name, health]) => [
+				name.trim().toLowerCase(),
+				health,
+			]),
+		);
+		const profileUpdates: Array<{
+			existing: Record<string, unknown>;
+			updated: Record<string, unknown>;
+		}> = [];
+		const missingTrackerPlayers: string[] = [];
+
+		for (const playerName of playerNames) {
+			const health = healthByNormalizedName.get(
+				playerName.trim().toLowerCase(),
+			);
+			if (!health) {
+				continue;
+			}
+			const playerRecord = playerRecords.find(
+				(record): record is Record<string, unknown> =>
+					isRecord(record) &&
+					typeof record.name === 'string' &&
+					record.name.trim().toLowerCase() ===
+						playerName.trim().toLowerCase(),
+			);
+			if (!playerRecord) {
+				missingTrackerPlayers.push(playerName);
+				continue;
+			}
+
+			const updatedRecord: Record<string, unknown> = {
+				...playerRecord,
+				hp: health.max,
+			};
+			if (health.ac !== undefined) {
+				updatedRecord.ac = health.ac;
+			}
+			profileUpdates.push({
+				existing: playerRecord,
+				updated: updatedRecord,
+			});
+		}
+
+		if (profileUpdates.length > 0) {
+			if (!trackerPlugin.updatePlayer) {
+				throw new Error(
+					'This Initiative Tracker version cannot update saved player data.',
+				);
+			}
+			for (const update of profileUpdates) {
+				await trackerPlugin.updatePlayer(update.existing, update.updated);
+			}
+		}
+
+		if (isCombatActive()) {
+			const tracker = trackerPlugin.tracker;
+			if (!tracker?.getOrderedCreatures || !tracker.updateCreatures) {
+				throw new Error(
+					'This Initiative Tracker version cannot update active combat stats.',
+				);
+			}
+
+			const combatantUpdates = tracker
+				.getOrderedCreatures()
+				.flatMap((creature) => {
+					if (
+						!isRecord(creature) ||
+						creature.player !== true ||
+						typeof creature.name !== 'string'
+					) {
+						return [];
+					}
+					const health = healthByNormalizedName.get(
+						creature.name.trim().toLowerCase(),
+					);
+					if (!health) {
+						return [];
+					}
+					return [
+						{
+							creature,
+							change: {
+								set_hp: health.current,
+								set_max_hp: health.max,
+								...(health.ac !== undefined ? { ac: health.ac } : {}),
+							},
+						},
+					];
+				});
+			if (combatantUpdates.length > 0) {
+				tracker.updateCreatures(...combatantUpdates);
+			}
+		}
+
+		return missingTrackerPlayers;
 	}
 
 	private async restartDdbBrowser() {

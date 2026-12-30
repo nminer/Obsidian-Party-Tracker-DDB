@@ -202,6 +202,9 @@ function renderActiveNonPartyCombatant(
 	const card = contentEl.createDiv({
 		cls: 'ddb-initiative-active-non-party-combatant',
 	});
+	if (combatant.hp !== null && combatant.hp <= 0) {
+		card.addClass('ddb-initiative-active-non-party-combatant-dead');
+	}
 	const displayName =
 		combatant.number !== null && combatant.number > 0
 			? `${combatant.name}(${combatant.number + 1})`

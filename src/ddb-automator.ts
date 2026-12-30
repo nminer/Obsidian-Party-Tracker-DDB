@@ -52,6 +52,7 @@ export interface DdbCharacterPortrait {
 export interface DdbCharacterHealth {
 	current: number;
 	max: number;
+	ac?: number;
 }
 
 export interface DdbCharacterHealthSync {
@@ -233,10 +234,17 @@ export class DdbAutomator {
 	async getCharacterHealth(
 		partyName: string,
 		playerNames: string[],
+		fallbackMaxByName: Record<string, number> = {},
 	): Promise<DdbCharacterHealthSync> {
 		console.log('Getting health for', partyName, 'and players', playerNames);
 		await this.openCampaign(partyName);
 		const characters = await this.readCampaignCharacters();
+		const normalizedFallbackMaxByName = new Map(
+			Object.entries(fallbackMaxByName).map(([name, max]) => [
+				name.trim().toLowerCase(),
+				max,
+			]),
+		);
 		const charactersByName = new Map(
 			characters.map((character) => [
 				character.name.trim().toLowerCase(),
@@ -247,18 +255,30 @@ export class DdbAutomator {
 		const matchedCharacters = playerNames.flatMap((playerName) => {
 			const character = charactersByName.get(playerName.trim().toLowerCase());
 			const characterUrl = character?.characterUrl;
-			return characterUrl ? [{ playerName, characterUrl }] : [];
+			return characterUrl
+				? [
+						{
+							playerName,
+							characterUrl,
+							fallbackMax:
+								normalizedFallbackMaxByName.get(
+									playerName.trim().toLowerCase(),
+								) ?? null,
+						},
+					]
+				: [];
 		});
 		const missingNames = playerNames.filter(
 			(playerName) =>
 				!charactersByName.get(playerName.trim().toLowerCase())?.characterUrl,
 		);
 		const results = await Promise.allSettled(
-			matchedCharacters.map(async ({ playerName, characterUrl }) => ({
+			matchedCharacters.map(async ({ playerName, characterUrl, fallbackMax }) => ({
 				playerName,
 				health: await this.readCharacterHealthInBackground(
 					playerName,
 					characterUrl,
+					fallbackMax,
 				),
 			})),
 		);
@@ -514,6 +534,7 @@ export class DdbAutomator {
 	private async readCharacterHealthInBackground(
 		characterName: string,
 		characterUrl: string,
+		fallbackMax: number | null,
 	): Promise<DdbCharacterHealth> {
 		const browserConnection = this.browserConnection;
 		if (!browserConnection) {
@@ -548,6 +569,7 @@ export class DdbAutomator {
 			return await this.readCharacterHealthInSession(
 				characterName,
 				sessionId,
+				fallbackMax,
 			);
 		} finally {
 			await browserConnection.send('Target.closeTarget', { targetId });
@@ -990,6 +1012,7 @@ export class DdbAutomator {
 	private async readCharacterHealthInSession(
 		characterName: string,
 		sessionId: string,
+		fallbackMax: number | null,
 	): Promise<DdbCharacterHealth> {
 		const start = Date.now();
 		let lastError: unknown;
@@ -1009,13 +1032,55 @@ export class DdbAutomator {
 						const maxElement = document.querySelector('[data-testid="max-hp"]');
 						const currentText = currentButton?.textContent?.trim() ?? "";
 						const maxText = maxElement?.textContent?.trim() ?? "";
-						if (!currentText || !maxText) return null;
-						const current = Number(currentText);
-						const max = Number(maxText);
+						const deathSavesVisible = Boolean(document.querySelector(
+							".ct-status-summary-mobile__deathsaves, [class*='deathSaves__']"
+						));
+						const current = currentText
+							? Number(currentText)
+							: deathSavesVisible
+								? 0
+								: NaN;
+						const parsedMax = Number(maxText);
+						const max =
+							Number.isFinite(parsedMax) && parsedMax > 0
+								? parsedMax
+								: ${fallbackMax !== null && Number.isFinite(fallbackMax) && fallbackMax > 0 ? fallbackMax : 'null'};
 						if (!Number.isFinite(current) || !Number.isFinite(max) || max <= 0 || current < 0) {
 							return null;
 						}
-						return { current, max };
+						const readArmorClass = (text) => {
+							const value = text.trim();
+							if (/^\\d{1,3}$/.test(value)) return Number(value);
+							const match = value.match(/(?:armor\\s*class|\\bAC\\b)\\D{0,12}(\\d{1,3})\\b/i);
+							return match ? Number(match[1]) : null;
+						};
+						const armorClassSelectors = [
+							'[data-testid="armor-class"]',
+							'[data-testid="armor-class-value"]',
+							'[data-testid="ac"]',
+							".ct-quick-info__ability--armor-class",
+							".ddbc-character-summary__ability--armor-class"
+						];
+						let ac = null;
+						for (const selector of armorClassSelectors) {
+							const element = document.querySelector(selector);
+							ac = readArmorClass(element?.textContent?.trim() ?? "");
+							if (ac !== null) break;
+						}
+						if (ac === null) {
+							const label = Array.from(document.querySelectorAll("label, span, div"))
+								.find((element) =>
+									element.children.length === 0 &&
+									/^(armor class|ac)$/i.test(element.textContent?.trim() ?? "")
+								);
+							const containerText =
+								label?.parentElement?.textContent?.trim() ??
+								label?.parentElement?.parentElement?.textContent?.trim() ??
+								"";
+							ac = readArmorClass(containerText);
+						}
+						if (!Number.isInteger(ac) || ac <= 0 || ac > 100) ac = null;
+						return { current, max, ac };
 					})()`,
 					sessionId,
 				);
@@ -1028,7 +1093,16 @@ export class DdbAutomator {
 					result.current >= 0 &&
 					result.max > 0
 				) {
-					return { current: result.current, max: result.max };
+					return {
+						current: result.current,
+						max: result.max,
+						...(typeof result.ac === 'number' &&
+						Number.isSafeInteger(result.ac) &&
+						result.ac > 0 &&
+						result.ac <= 100
+							? { ac: result.ac }
+							: {}),
+					};
 				}
 			} catch (error) {
 				lastError = error;

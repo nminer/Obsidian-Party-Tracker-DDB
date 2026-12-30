@@ -39,6 +39,17 @@
 	z-index: 0;
 }
 
+.ddb-initiative-active-non-party-combatant-dead::before {
+	animation: none;
+	background: linear-gradient(90deg, #292929d9 0%, #454545d9 50%, #292929d9 100%);
+	box-shadow: 0 0 24px 10px rgba(128, 128, 128, 0.4);
+}
+
+.ddb-initiative-active-non-party-combatant-dead
+	.ddb-initiative-active-non-party-combatant-image {
+	border-color: #808080;
+}
+
 .ddb-initiative-active-non-party-combatant > * {
 	position: relative;
 	z-index: 1;

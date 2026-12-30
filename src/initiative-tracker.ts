@@ -8,6 +8,7 @@ export interface PartyRoster {
 export interface ActiveNonPartyCombatant {
 	name: string;
 	number: number | null;
+	hp: number | null;
 	note: string | null;
 	statblockLink: string | null;
 	sourcePath: string;
@@ -17,8 +18,26 @@ interface InitiativeTrackerBridge {
 	plugin?: {
 		data?: {
 			parties?: unknown;
+			players?: unknown;
 			state?: unknown;
 		};
+		tracker?: {
+			getOrderedCreatures?: () => unknown[];
+			updateCreatures?: (...updates: InitiativeTrackerCreatureUpdate[]) => void;
+		};
+		updatePlayer?: (
+			existing: Record<string, unknown>,
+			player: Record<string, unknown>,
+		) => Promise<void>;
+	};
+}
+
+interface InitiativeTrackerCreatureUpdate {
+	creature: unknown;
+	change: {
+		set_hp: number;
+		set_max_hp: number;
+		ac?: number;
 	};
 }
 
@@ -156,6 +175,11 @@ export function getActiveNonPartyCombatant(
 				typeof creature.number === 'number' &&
 				Number.isSafeInteger(creature.number)
 					? creature.number
+					: null,
+			hp:
+				typeof creature.currentHP === 'number' &&
+				Number.isFinite(creature.currentHP)
+					? creature.currentHP
 					: null,
 			note: typeof creature.note === 'string' ? creature.note : null,
 			statblockLink:

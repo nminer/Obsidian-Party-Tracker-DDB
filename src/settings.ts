@@ -11,6 +11,7 @@ export interface DdbInitiativeSettings {
 export interface CharacterHealth {
 	current: number;
 	max: number;
+	ac?: number;
 }
 
 export const DEFAULT_SETTINGS: DdbInitiativeSettings = {
