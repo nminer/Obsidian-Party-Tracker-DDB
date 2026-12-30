@@ -124,12 +124,7 @@ export function renderPartyRoster(
 			isCombatActive(combatState),
 		);
 		if (!showPartyName) {
-			contentEl
-				.querySelectorAll('.ddb-initiative-active-non-party-combatant')
-				.forEach((card) => card.remove());
-			if (activeCombatant) {
-				renderActiveNonPartyCombatant(contentEl, plugin, activeCombatant);
-			}
+			updateActiveNonPartyCombatant(contentEl, plugin, activeCombatant);
 		}
 		return;
 	}
@@ -370,6 +365,48 @@ function renderActiveNonPartyCombatant(
 	const card = contentEl.createDiv({
 		cls: 'ddb-initiative-active-non-party-combatant',
 	});
+	card.dataset.combatantKey = getNonPartyCombatantKey(combatant);
+	updateNonPartyCombatantCard(card, plugin, combatant);
+}
+
+function updateActiveNonPartyCombatant(
+	contentEl: HTMLElement,
+	plugin: DdbInitiativePlugin,
+	combatant: ActiveNonPartyCombatant | null,
+) {
+	const existingCard = contentEl.querySelector<HTMLElement>(
+		'.ddb-initiative-active-non-party-combatant',
+	);
+	if (!combatant) {
+		existingCard?.remove();
+		return;
+	}
+	if (existingCard?.dataset.combatantKey === getNonPartyCombatantKey(combatant)) {
+		existingCard.classList.toggle(
+			'ddb-initiative-active-non-party-combatant-dead',
+			combatant.hp !== null && combatant.hp <= 0,
+		);
+		return;
+	}
+	existingCard?.remove();
+	renderActiveNonPartyCombatant(contentEl, plugin, combatant);
+}
+
+function getNonPartyCombatantKey(combatant: ActiveNonPartyCombatant): string {
+	return JSON.stringify([
+		combatant.name,
+		combatant.number,
+		combatant.note,
+		combatant.statblockLink,
+		combatant.sourcePath,
+	]);
+}
+
+function updateNonPartyCombatantCard(
+	card: HTMLElement,
+	plugin: DdbInitiativePlugin,
+	combatant: ActiveNonPartyCombatant,
+) {
 	if (combatant.hp !== null && combatant.hp <= 0) {
 		card.addClass('ddb-initiative-active-non-party-combatant-dead');
 	}

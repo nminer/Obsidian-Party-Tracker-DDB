@@ -32,7 +32,7 @@
 	background: linear-gradient(160deg, #420202cb 0%, #58030acb 50%, #000000cb 100%);
 	border: #000000cb solid 1px;
 	border-radius: 5%;
-	box-shadow: 0 0 34px 15px rgba(255, 0, 0, 0.48);
+	box-shadow: 0 0 10px 0px rgba(255, 0, 0, 0.48);
 	content: '';
 	inset: -1rem;
 	pointer-events: none;
