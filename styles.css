@@ -13,6 +13,56 @@
 	z-index: 1000;
 }
 
+.ddb-initiative-active-non-party-combatant {
+	align-items: center;
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+	isolation: isolate;
+	left: 50%;
+	max-width: min(80vw, 36rem);
+	position: fixed;
+	top: 62%;
+	transform: translate(-50%, -50%);
+}
+
+.ddb-initiative-active-non-party-combatant::before {
+	animation: ddb-initiative-turn-pulse 4s ease-in-out infinite;
+	background: linear-gradient(90deg, #42020277 0%, #58030a77 50%, #971a0a77 100%);
+	border-radius: 5%;
+	box-shadow: 0 0 24px 10px rgba(255, 0, 0, 0.48);
+	content: '';
+	inset: -1rem;
+	pointer-events: none;
+	position: absolute;
+	z-index: 0;
+}
+
+.ddb-initiative-active-non-party-combatant > * {
+	position: relative;
+	z-index: 1;
+}
+
+.ddb-initiative-active-non-party-combatant-image {
+	aspect-ratio: 1;
+	border: 5px solid var(--color-red, #47120f);
+	border-radius: 50%;
+	height: min(clamp(200px, 24vw, 320px), 55vh, 70vw);
+	object-fit: cover;
+	width: min(clamp(200px, 24vw, 320px), 55vh, 70vw);
+}
+
+.ddb-initiative-active-non-party-combatant-name {
+	font-size: clamp(1.5rem, 3vw, 3rem);
+	text-align: center;
+	text-shadow:
+		-1px -1px 2px rgba(0, 0, 0, 0.85),
+		1px -1px 2px rgba(0, 0, 0, 0.85),
+		-1px 1px 2px rgba(0, 0, 0, 0.85),
+		1px 1px 2px rgba(0, 0, 0, 0.85),
+		0 0 4px rgba(0, 0, 0, 0.75);
+}
+
 .ddb-initiative-player-screen-overlay .ddb-initiative-roster-list {
 	box-sizing: border-box;
 	display: grid;
@@ -118,7 +168,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.ddb-initiative-roster-player-active::before {
+	.ddb-initiative-roster-player-active::before,
+	.ddb-initiative-active-non-party-combatant::before {
 		animation: none;
 		opacity: 0.7;
 	}

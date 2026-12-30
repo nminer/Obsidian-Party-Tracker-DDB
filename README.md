@@ -55,7 +55,15 @@ uses the screen view's current internal view type because the plugin does not
 expose a public overlay API; changes to that plugin may require updating the
 integration.
 
+When a non-party combatant's turn comes up, its name and linked statblock image
+appear centered on the screen while the party lineup remains visible. The image
+is read from the statblock note's `image` field or, if absent, its first
+embedded image. Non-party combatants do not show a health bar.
+
 ## Development
 
 Install dependencies with `npm install`. Use `npm run dev` while developing,
 `npm run build` for a production build, and `npm run lint` to check the source.
+The production build emits `unknow-monster.jpeg` and `unknow-player.jpeg` next
+to `main.js`; include both image files with `main.js` and `manifest.json` when
+packaging a release.

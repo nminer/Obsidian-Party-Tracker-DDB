@@ -34,6 +34,10 @@ const context = await esbuild.context({
 	],
 	format: 'cjs',
 	target: 'es2021',
+	loader: {
+		'.jpeg': 'file',
+	},
+	assetNames: '[name]',
 	logLevel: 'info',
 	sourcemap: prod ? false : 'inline',
 	treeShaking: true,

@@ -5,6 +5,14 @@ export interface PartyRoster {
 	playerNames: string[];
 }
 
+export interface ActiveNonPartyCombatant {
+	name: string;
+	number: number | null;
+	note: string | null;
+	statblockLink: string | null;
+	sourcePath: string;
+}
+
 interface InitiativeTrackerBridge {
 	plugin?: {
 		data?: {
@@ -12,6 +20,12 @@ interface InitiativeTrackerBridge {
 			state?: unknown;
 		};
 	};
+}
+
+interface FantasyStatblocksBridge {
+	isStatblockLink?: (link: string) => boolean;
+	parseStatblockLink?: (link: string) => string;
+	getCreatureFromBestiary?: (name: string) => unknown;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -25,6 +39,7 @@ function isUnknownArray(value: unknown): value is unknown[] {
 declare global {
 	interface Window {
 		InitiativeTracker?: InitiativeTrackerBridge;
+		FantasyStatblocks?: FantasyStatblocksBridge;
 	}
 }
 
@@ -99,6 +114,62 @@ export function getActivePlayerName(state?: unknown): string | null {
 	}
 
 	return activePlayerName;
+}
+
+export function getActiveNonPartyCombatant(
+	playerNames: string[],
+	state?: unknown,
+): ActiveNonPartyCombatant | null {
+	const combatState =
+		state === undefined
+			? window.InitiativeTracker?.plugin?.data?.state
+			: state;
+	if (
+		!isRecord(combatState) ||
+		combatState.state !== true ||
+		!isUnknownArray(combatState.creatures)
+	) {
+		return null;
+	}
+
+	const partyNames = new Set(
+		playerNames.map((playerName) => playerName.trim().toLowerCase()),
+	);
+	let activeCombatant: ActiveNonPartyCombatant | null = null;
+	for (const creature of combatState.creatures) {
+		if (!isRecord(creature) || creature.active !== true) {
+			continue;
+		}
+		if (
+			typeof creature.name !== 'string' ||
+			creature.name.trim().length === 0 ||
+			activeCombatant !== null
+		) {
+			return null;
+		}
+		if (partyNames.has(creature.name.trim().toLowerCase())) {
+			return null;
+		}
+		activeCombatant = {
+			name: creature.name,
+			number:
+				typeof creature.number === 'number' &&
+				Number.isSafeInteger(creature.number)
+					? creature.number
+					: null,
+			note: typeof creature.note === 'string' ? creature.note : null,
+			statblockLink:
+				typeof creature['statblock-link'] === 'string'
+					? creature['statblock-link']
+					: null,
+			sourcePath:
+				typeof creature.path === 'string' && creature.path.length > 0
+					? creature.path
+					: '/',
+		};
+	}
+
+	return activeCombatant;
 }
 
 export function isCombatActive(state?: unknown): boolean {
