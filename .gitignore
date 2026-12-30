@@ -13,6 +13,23 @@ node_modules
 main.js
 /unknow-monster.jpeg
 /unknow-player.jpeg
+/blinded.svg
+/charmed.svg
+/deafened.svg
+/exhaustion.svg
+/frightened.svg
+/grappled.svg
+/incapacitated.svg
+/invisible.svg
+/paralyzed.svg
+/petrified.svg
+/poisoned.svg
+/prone.svg
+/restrained.svg
+/silenced.svg
+/sleep.svg
+/stunned.svg
+/unconscious.svg
 
 # Exclude sourcemaps
 *.map

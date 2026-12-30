@@ -36,6 +36,7 @@ const context = await esbuild.context({
 	target: 'es2021',
 	loader: {
 		'.jpeg': 'file',
+		'.svg': 'file',
 	},
 	assetNames: '[name]',
 	logLevel: 'info',

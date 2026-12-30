@@ -53,6 +53,7 @@ export interface DdbCharacterHealth {
 	current: number;
 	max: number;
 	ac?: number;
+	conditions: string[];
 }
 
 export interface DdbCharacterHealthSync {
@@ -1080,7 +1081,51 @@ export class DdbAutomator {
 							ac = readArmorClass(containerText);
 						}
 						if (!Number.isInteger(ac) || ac <= 0 || ac > 100) ac = null;
-						return { current, max, ac };
+						const conditionNames = [
+							"blinded", "charmed", "deafened", "exhaustion",
+							"frightened", "grappled", "incapacitated", "invisible",
+							"paralyzed", "petrified", "poisoned", "prone",
+							"restrained", "silenced", "sleep", "stunned", "unconscious"
+						];
+						const foundConditions = new Set();
+						const conditionElements = document.querySelectorAll(
+							"[data-condition], [class*='condition'], [class*='Condition'], [data-testid*='condition'], [aria-label], [title]"
+						);
+						for (const element of conditionElements) {
+							const className =
+								typeof element.className === "string" ? element.className : "";
+							const testId = element.getAttribute("data-testid") ?? "";
+							const dataCondition = element.getAttribute("data-condition") ?? "";
+							const ariaLabel = element.getAttribute("aria-label") ?? "";
+							const title = element.getAttribute("title") ?? "";
+							const hasConditionContext =
+								/condition|status/i.test(className + " " + testId) ||
+								dataCondition.length > 0;
+							const attributes = [
+								dataCondition, ariaLabel, title, testId, className
+							];
+							if (hasConditionContext && element.children.length === 0) {
+								attributes.push(element.textContent?.trim() ?? "");
+							}
+							for (const condition of conditionNames) {
+								const word = new RegExp("(^|[^a-z])" + condition + "([^a-z]|$)", "i");
+								const isDirectLabel = attributes.some((attribute) =>
+									new RegExp(
+										"^(?:(?:active\\\\s+)?condition\\\\s*:?\\\\s*)?" +
+										condition +
+										"(?:\\\\s+(?:condition|active))?(?:\\\\s*\\\\([^)]*\\\\))?$",
+										"i"
+									).test(attribute.trim())
+								);
+								if (
+									isDirectLabel ||
+									(hasConditionContext && attributes.some((attribute) => word.test(attribute)))
+								) {
+									foundConditions.add(condition);
+								}
+							}
+						}
+						return { current, max, ac, conditions: Array.from(foundConditions) };
 					})()`,
 					sessionId,
 				);
@@ -1102,6 +1147,12 @@ export class DdbAutomator {
 						result.ac <= 100
 							? { ac: result.ac }
 							: {}),
+						conditions: Array.isArray(result.conditions)
+							? result.conditions.filter(
+									(condition): condition is string =>
+										typeof condition === 'string',
+								)
+							: [],
 					};
 				}
 			} catch (error) {

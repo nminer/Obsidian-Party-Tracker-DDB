@@ -12,6 +12,7 @@ export interface CharacterHealth {
 	current: number;
 	max: number;
 	ac?: number;
+	conditions?: string[];
 }
 
 export const DEFAULT_SETTINGS: DdbInitiativeSettings = {

@@ -8,6 +8,9 @@ bolded and highlighted with a pulsing glow; the next party member in turn order
 has a faint orange border. Names have a dark outline for contrast. Current/max
 hit points and a health bar appear beneath each name; the bar transitions from
 green at full health toward red as hit points decrease.
+Recognized active conditions appear as icons above player portraits, using
+conditions read from D&D Beyond, and above the active monster portrait, using
+conditions from Initiative Tracker.
 Health refreshes when the roster opens and when combat advances to another
 turn. The roster opens in a separate Obsidian window, with circular portraits
 above the names in a horizontally scrolling row.
@@ -66,6 +69,6 @@ embedded image. Non-party combatants do not show a health bar.
 
 Install dependencies with `npm install`. Use `npm run dev` while developing,
 `npm run build` for a production build, and `npm run lint` to check the source.
-The production build emits `unknow-monster.jpeg` and `unknow-player.jpeg` next
-to `main.js`; include both image files with `main.js` and `manifest.json` when
-packaging a release.
+The production build emits the unknown-player and unknown-monster JPEGs and
+condition SVG icons next to `main.js`; include these files with `main.js` and
+`manifest.json` when packaging a release.

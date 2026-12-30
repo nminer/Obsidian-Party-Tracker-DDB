@@ -9,6 +9,7 @@ export interface ActiveNonPartyCombatant {
 	name: string;
 	number: number | null;
 	hp: number | null;
+	conditions: string[];
 	note: string | null;
 	statblockLink: string | null;
 	sourcePath: string;
@@ -181,6 +182,17 @@ export function getActiveNonPartyCombatant(
 				Number.isFinite(creature.currentHP)
 					? creature.currentHP
 					: null,
+			conditions: Array.isArray(creature.status)
+				? creature.status.flatMap((status) => {
+						if (typeof status === 'string') {
+							return [status];
+						}
+						if (isRecord(status) && typeof status.name === 'string') {
+							return [status.name];
+						}
+						return [];
+					})
+				: [],
 			note: typeof creature.note === 'string' ? creature.note : null,
 			statblockLink:
 				typeof creature['statblock-link'] === 'string'

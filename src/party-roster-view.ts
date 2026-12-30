@@ -16,10 +16,47 @@ import {
 } from './initiative-tracker';
 import DdbInitiativePlugin from './main';
 import type { CharacterHealth } from './settings';
+import blindedIcon from './Conditons/blinded.svg';
+import charmedIcon from './Conditons/charmed.svg';
+import deafenedIcon from './Conditons/deafened.svg';
+import exhaustionIcon from './Conditons/exhaustion.svg';
+import frightenedIcon from './Conditons/frightened.svg';
+import grappledIcon from './Conditons/grappled.svg';
+import incapacitatedIcon from './Conditons/incapacitated.svg';
+import invisibleIcon from './Conditons/invisible.svg';
+import paralyzedIcon from './Conditons/paralyzed.svg';
+import petrifiedIcon from './Conditons/petrified.svg';
+import poisonedIcon from './Conditons/poisoned.svg';
+import proneIcon from './Conditons/prone.svg';
+import restrainedIcon from './Conditons/restrained.svg';
+import silencedIcon from './Conditons/silenced.svg';
+import sleepIcon from './Conditons/sleep.svg';
+import stunnedIcon from './Conditons/stunned.svg';
+import unconsciousIcon from './Conditons/unconscious.svg';
 import unknownMonsterImage from './unknow-monster.jpeg';
 import unknownPlayerImage from './unknow-player.jpeg';
 
 export const PARTY_ROSTER_VIEW = 'ddb-initiative-party-roster';
+
+const conditionIcons: Record<string, string> = {
+	blinded: blindedIcon,
+	charmed: charmedIcon,
+	deafened: deafenedIcon,
+	exhaustion: exhaustionIcon,
+	frightened: frightenedIcon,
+	grappled: grappledIcon,
+	incapacitated: incapacitatedIcon,
+	invisible: invisibleIcon,
+	paralyzed: paralyzedIcon,
+	petrified: petrifiedIcon,
+	poisoned: poisonedIcon,
+	prone: proneIcon,
+	restrained: restrainedIcon,
+	silenced: silencedIcon,
+	sleep: sleepIcon,
+	stunned: stunnedIcon,
+	unconscious: unconsciousIcon,
+};
 
 const statblockPathsByName = new WeakMap<
 	DdbInitiativePlugin,
@@ -211,7 +248,67 @@ export function renderPartyRoster(
 		const health: CharacterHealth | undefined =
 			plugin.settings.healthByParty?.[party.name]?.[playerName];
 		renderPlayerHealth(playerItem, playerName, health);
+		renderConditionIcons(playerItem, plugin, health?.conditions ?? []);
 	}
+}
+
+function renderConditionIcons(
+	container: HTMLElement,
+	plugin: DdbInitiativePlugin,
+	conditions: string[],
+) {
+	const normalizedConditions = Array.from(
+		new Set(
+			conditions
+				.map(normalizeConditionName)
+				.filter((condition): condition is string => condition !== null),
+		),
+	);
+	let conditionContainer = container.querySelector<HTMLElement>(
+		'.ddb-initiative-condition-icons',
+	);
+	if (normalizedConditions.length === 0) {
+		conditionContainer?.remove();
+		return;
+	}
+	const conditionsKey = JSON.stringify(normalizedConditions);
+	if (conditionContainer?.dataset.conditions === conditionsKey) {
+		return;
+	}
+	if (!conditionContainer) {
+		conditionContainer = container.createDiv({
+			cls: 'ddb-initiative-condition-icons',
+		});
+	}
+	container.insertBefore(conditionContainer, container.firstChild);
+	conditionContainer.dataset.conditions = conditionsKey;
+	conditionContainer.empty();
+	for (const condition of normalizedConditions) {
+		const iconPath = conditionIcons[condition];
+		if (!iconPath) {
+			continue;
+		}
+		const label = `${condition.charAt(0).toUpperCase()}${condition.slice(1)}`;
+		conditionContainer.createEl('img', {
+			attr: {
+				src: getBundledImageUrl(plugin, iconPath),
+				alt: `${label} condition`,
+				title: label,
+			},
+			cls: 'ddb-initiative-condition-icon',
+		});
+	}
+}
+
+function normalizeConditionName(value: string): string | null {
+	const normalized = value.trim().toLowerCase();
+	return (
+		Object.keys(conditionIcons).find(
+			(condition) =>
+				normalized === condition ||
+				new RegExp(`^${condition}(?:\\b|\\s|\\()`).test(normalized),
+		) ?? null
+	);
 }
 
 function canUpdateRosterInPlace(
@@ -295,6 +392,12 @@ function updateRosterInPlace(
 			playerItem,
 			playerName,
 			plugin.settings.healthByParty?.[partyName]?.[playerName],
+		);
+		renderConditionIcons(
+			playerItem,
+			plugin,
+			plugin.settings.healthByParty?.[partyName]?.[playerName]?.conditions ??
+				[],
 		);
 	}
 }
@@ -386,6 +489,7 @@ function updateActiveNonPartyCombatant(
 			'ddb-initiative-active-non-party-combatant-dead',
 			combatant.hp !== null && combatant.hp <= 0,
 		);
+		renderConditionIcons(existingCard, plugin, combatant.conditions);
 		return;
 	}
 	existingCard?.remove();
@@ -410,6 +514,7 @@ function updateNonPartyCombatantCard(
 	if (combatant.hp !== null && combatant.hp <= 0) {
 		card.addClass('ddb-initiative-active-non-party-combatant-dead');
 	}
+	renderConditionIcons(card, plugin, combatant.conditions);
 	const displayName =
 		combatant.number !== null && combatant.number > 0
 			? `${combatant.name}(${combatant.number})`
